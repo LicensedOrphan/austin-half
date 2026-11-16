@@ -3,6 +3,7 @@
 import { db, settings } from './db.js';
 import { SCHEDULE, sessionFor, addDays, daysBetween, today, weekOf, RESTART } from './plan.js';
 import { trainingPaces, FIVE_K_METERS } from './paces.js';
+import { requestSync, noteGone } from './sync.js';
 
 export const state = {
   logs: new Map(), // date -> log
@@ -60,18 +61,23 @@ export async function saveLog(log) {
   const merged = { ...prev, ...log };
   state.logs.set(log.date, merged);
   await db.put('logs', merged);
+  requestSync(); // moved sessions and undone moves come through here too
   return merged;
 }
 
 export async function saveRun(run) {
   state.runs = [run, ...state.runs.filter((r) => r.id !== run.id)].sort((a, b) => b.startedAt - a.startedAt);
   await db.put('runs', run);
+  requestSync();
 }
 
 export async function deleteRun(id) {
   state.runs = state.runs.filter((r) => r.id !== id);
   await db.del('runs', id);
-  for (const l of state.logs.values()) if (l.runId === id) await saveLog({ date: l.date, runId: null, status: null });
+  await noteGone(id); // DOS only drops a run it is told about
+  requestSync();
+  // The check-in belonged to the run, so it goes with it (otherwise DOS would keep showing how a deleted run felt).
+  for (const l of state.logs.values()) if (l.runId === id) await saveLog({ date: l.date, runId: null, status: null, rpe: null, legs: null, note: null });
 }
 
 export const runById = (id) => state.runs.find((r) => r.id === id);

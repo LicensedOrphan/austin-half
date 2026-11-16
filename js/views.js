@@ -8,6 +8,7 @@ import { LEG_FEEL } from './content.js';
 import { exportAll, importAll, settings } from './db.js';
 import { cueSettings } from './cues.js';
 import { BUILD } from './version.js';
+import { syncInfo, connect, unlink, syncNow, MESSAGES } from './sync.js';
 import { toGPX } from './gpx.js';
 
 const go = (hash) => { location.hash = hash; };
@@ -37,6 +38,7 @@ export function dayView(date = today()) {
     </header>
 
     ${state.activeRun ? html`<a class="note warn" style="display:block;margin-bottom:12px" href="#/run/${state.activeRun.date}"><b>Run in progress.</b> Tap to go back to it.</a>` : ''}
+    ${isToday ? html`<div id="dos-note">${dosNote()}</div>` : ''}
     ${gap ? html`<div class="note" style="margin-bottom:12px"><b>Welcome back.</b> ${gap}</div>` : ''}
     ${movable.length ? html`<div class="note" style="margin-bottom:12px">
         ${movable.map((m) => html`<div class="spread"><span>${dowName(m.date)}’s ${m.session.title} wasn’t logged.</span>
@@ -397,6 +399,79 @@ async function shareFile(name, text, type) {
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 
+// ---- DOS Health link -------------------------------------------------------
+
+const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+const inDos = (r) => `${count(r.runs || 0, 'run')} and ${count(r.days || 0, 'day mark')} are in DOS.`;
+const notKept = (r) => (r.skipped?.length ? ` ${count(r.skipped.length, 'run')} couldn’t be kept: ${r.skipped[0].why}` : '');
+
+function fmtWhen(iso) {
+  const d = new Date(iso);
+  const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const time = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  return `${day === today() ? 'today' : day === addDays(today(), -1) ? 'yesterday' : fmtDay(day)} at ${time}`;
+}
+
+// A quiet line on Today when DOS Health is linked but isn't getting the runs. Nothing when not linked.
+function dosNote() {
+  const i = syncInfo();
+  if (!i?.problem || !i.tried) return '';
+  const stuck = i.problem === 'key' || i.problem === 'site';
+  if (!stuck && Date.now() - (i.failingSince || Date.now()) < 2 * 60e3) return '';
+  return html`<a class="note warn" style="display:block;margin-bottom:12px" href="#/settings"><b>DOS Health isn’t getting your runs.</b> ${stuck ? 'It needs a new link code. Tap to fix it in Settings.' : 'Check that Tailscale is on. The app keeps trying.'}</a>`;
+}
+
+export function refreshDosNote() {
+  const el = document.getElementById('dos-note');
+  if (el) render(el, dosNote());
+}
+
+function dosCard(msg = '') {
+  const i = syncInfo();
+  const stuck = i && (i.problem === 'key' || i.problem === 'site');
+  const paste = typeof navigator !== 'undefined' && navigator.clipboard?.readText;
+  const field = html`<div class="row"><input type="text" id="dos-code" placeholder="Paste the link code" aria-label="DOS Health link code" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">${paste ? html`<button class="btn" id="dos-paste">Paste</button>` : ''}</div>
+    <div class="btns"><button class="btn" id="dos-connect">Connect</button></div>`;
+  return html`<h3>DOS Health</h3>
+    ${i ? html`<p class="small muted" style="margin:0">Linked to <b>${i.host}</b>. ${i.lastOk ? `Last got through ${fmtWhen(i.lastOk)}: ${inDos(i)}` : 'It hasn’t got through yet.'} Runs and day marks are sent by themselves after each change.</p>
+        ${i.problem && !msg ? html`<p class="note warn small" style="margin-bottom:0">${MESSAGES[i.problem] || MESSAGES.unreachable}</p>` : ''}
+        ${stuck ? field : ''}
+        <div class="btns"><button class="btn" id="dos-sync">Sync now</button><button class="btn ghost" id="dos-unlink">Unlink</button></div>`
+      : html`<p class="small muted" style="margin:0">Not linked. To show your runs in DOS Health: in DOS, open Health, Training, Link the running app, copy the code, and paste it here. You do this once.</p>
+        ${field}`}
+    <p class="small" id="dos-msg" aria-live="polite">${msg}</p>`;
+}
+
+function drawDos(el, msg = '') {
+  if (!el) return;
+  render(el, dosCard(msg));
+  const say = (text) => { el.querySelector('#dos-msg').textContent = text; };
+  const working = (btn, text) => { el.querySelectorAll('button').forEach((b) => { b.disabled = true; }); btn.textContent = text; };
+  const code = el.querySelector('#dos-code');
+  el.querySelector('#dos-paste')?.addEventListener('click', async () => {
+    try { code.value = (await navigator.clipboard.readText()).trim(); say(code.value ? '' : 'Nothing to paste. Copy the code in DOS first.'); }
+    catch { say('Couldn’t read the clipboard. Hold the field and tap Paste.'); }
+  });
+  el.querySelector('#dos-connect')?.addEventListener('click', async (e) => {
+    const typed = code.value;
+    working(e.currentTarget, 'Connecting…');
+    const r = await connect(typed);
+    drawDos(el, r.ok ? `Linked. ${inDos(r)}${notKept(r)}` : r.message);
+    if (r.kind === 'code') el.querySelector('#dos-code').value = typed;
+  });
+  el.querySelector('#dos-sync')?.addEventListener('click', async (e) => {
+    working(e.currentTarget, 'Syncing…');
+    const r = await syncNow();
+    drawDos(el, r.ok ? `Up to date. ${inDos(r)}${notKept(r)}` : r.message);
+  });
+  const un = el.querySelector('#dos-unlink');
+  un?.addEventListener('click', async () => {
+    if (!un.dataset.confirm) { un.dataset.confirm = '1'; un.textContent = 'Tap again to unlink'; return; }
+    await unlink();
+    drawDos(el, 'Unlinked. Nothing was removed in DOS.');
+  });
+}
+
 // ---- Settings --------------------------------------------------------------
 
 export function settingsView(persisted) {
@@ -414,10 +489,11 @@ export function settingsView(persisted) {
     </section>
     <section class="card stack">
       <h3>Your data</h3>
-      <p class="small muted" style="margin:0">Everything stays on this phone. ${persisted ? 'Storage is marked persistent.' : 'Storage isn’t marked persistent yet; add the app to your Home Screen.'} Back up now and then to iCloud Drive.</p>
+      <p class="small muted" style="margin:0">Everything stays on this phone unless you link DOS Health below. Linked, your runs (with their GPS tracks) and day marks also go to your own DOS over Tailscale, and nowhere else. ${persisted ? 'Storage is marked persistent.' : 'Storage isn’t marked persistent yet; add the app to your Home Screen.'} Back up now and then to iCloud Drive.</p>
       <div class="btns"><button class="btn" id="export">Back up</button><label class="btn">Restore<input type="file" id="import" accept="application/json,.json" hidden></label></div>
       <p class="small" id="msg" aria-live="polite"></p>
     </section>
+    <section class="card stack" id="dos">${dosCard()}</section>
     <section class="card stack">
       <h3>Guardrails</h3>
       ${RULES.injury.map((t) => html`<p class="small" style="margin:0">${t}</p>`)}
@@ -441,6 +517,7 @@ export function bindSettings(root, rerender) {
     rerender();
   });
   root.querySelector('#reload').addEventListener('click', () => location.reload());
+  drawDos(root.querySelector('#dos'));
   for (const k of ['voice', 'beeps']) root.querySelector('#' + k).addEventListener('change', (e) => { cueSettings[k] = e.target.checked; settings.set('cues', { ...cueSettings }); });
   root.querySelector('#export').addEventListener('click', async () => {
     const data = await exportAll();

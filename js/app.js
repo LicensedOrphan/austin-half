@@ -4,11 +4,12 @@ import { loadState, state } from './state.js';
 import { settings, requestPersistence } from './db.js';
 import { cueSettings } from './cues.js';
 import { render } from './ui.js';
-import { dayView, bindDay, planView, progressView, runsView, runDetailView, bindRunDetail, settingsView, bindSettings } from './views.js';
+import { dayView, bindDay, planView, progressView, runsView, runDetailView, bindRunDetail, settingsView, bindSettings, refreshDosNote } from './views.js';
 import { runScreen } from './run.js';
 import { playerScreen } from './player.js';
 import { today, weekOf } from './plan.js';
 import { installPullToRefresh } from './pull.js';
+import { initSync } from './sync.js';
 
 const root = document.getElementById('app');
 let persisted = false;
@@ -62,6 +63,16 @@ async function start() {
   state.activeRun = await settings.get('activeRun');
   Object.assign(cueSettings, await settings.get('cues', {}));
   persisted = await requestPersistence();
+  // DOS Health, if linked in Settings: send runs and day marks now and after each change. Never while recording a run.
+  // (A restore from backup reloads the app, so it comes through here too.)
+  try {
+    await initSync({
+      kv: settings,
+      source: { runs: () => state.runs, logs: () => [...state.logs.values()] },
+      busy: () => !!state.activeRun && /^#\/run(\/|$)/.test(location.hash),
+      onChange: refreshDosNote,
+    });
+  } catch (e) { console.error(e); }
   addEventListener('hashchange', route);
   // Coming back to the app on a new day: refresh Today.
   let lastDay = today();
