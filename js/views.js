@@ -476,7 +476,7 @@ function drawDos(el, msg = '') {
 
 export function settingsView(persisted) {
   const tt = state.timeTrial;
-  return html`<header class="dayline"><div><h1>Settings</h1><a class="linkbtn" href="#/progress">Back</a></div></header>
+  return html`<header class="dayline"><div><h1>Settings</h1></div></header>
     <section class="card stack">
       <h3>5K time</h3>
       <p class="small muted" style="margin:0">Sets every training pace. ${tt ? `Current: ${fmtDuration(tt.seconds)} on ${fmtDay(tt.date)}.` : 'None yet: run the week-3 time trial.'}</p>
@@ -505,7 +505,7 @@ export function settingsView(persisted) {
       <p class="small muted" style="margin:0">Build ${BUILD}. Pull down at the top of any page to load the newest version, or tap below.</p>
       <div class="btns"><button class="btn" id="reload">Reload app</button></div>
     </section>
-    ${tabs('progress')}`;
+    ${tabs('settings')}`;
 }
 
 export function bindSettings(root, rerender) {

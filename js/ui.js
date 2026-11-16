@@ -105,10 +105,11 @@ export const ICONS = {
   plan: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M7 13h2M11 13h2M15 13h2M7 17h2M11 17h2"/></svg>',
   progress: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
   log: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18c3-1 4-7 8-7s4 5 8 3"/><circle cx="4" cy="18" r="2"/><circle cx="20" cy="14" r="2"/></svg>',
+  settings: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg>',
 };
 
 export function tabs(active) {
-  const items = [['today', 'Today'], ['plan', 'Plan'], ['progress', 'Progress'], ['log', 'Runs']];
+  const items = [['today', 'Today'], ['plan', 'Plan'], ['progress', 'Progress'], ['log', 'Runs'], ['settings', 'Settings']];
   return html`<nav class="tabs">${items.map(([k, l]) => html`<a href="#/${k}" ${active === k ? raw('aria-current="page"') : ''}>${raw(ICONS[k])}${l}</a>`)}</nav>`;
 }
 
