@@ -71,6 +71,7 @@ export function dayView(date = today()) {
         <h3>Your 5K: ${fmtDuration(ttRun.timeTrialSeconds)}</h3>
         <p class="small muted">Use this to set every training pace? GPS can be off by a few percent; edit the time if your watch or a track says otherwise.</p>
         <div class="row"><input type="text" inputmode="numeric" id="tt-time" value="${fmtDuration(ttRun.timeTrialSeconds)}" aria-label="5K time"><button class="btn" id="tt-save">Set paces</button></div>
+        <p class="small" id="tt-err" style="color:var(--interval);margin-bottom:0" hidden></p>
       </div>` : ''}
 
     ${runs.length ? html`<section><h3 style="margin-bottom:6px">Logged</h3><div class="runlist">${runs.map(runRow)}</div></section>` : ''}
@@ -155,7 +156,10 @@ export function bindDay(root, date, rerender) {
   root.querySelectorAll('[data-manual]').forEach((b) => b.addEventListener('click', () => manualLog(date, rerender, b.dataset.kindDefault)));
   root.querySelector('#tt-save')?.addEventListener('click', async () => {
     const sec = parseFiveK(root.querySelector('#tt-time').value);
-    if (sec) { await saveTimeTrial(sec, date); rerender(); }
+    const err = root.querySelector('#tt-err');
+    if (!sec) { err.textContent = 'Enter the 5K time like 27:45.'; err.hidden = false; return; }
+    await saveTimeTrial(sec, date);
+    rerender();
   });
 }
 
@@ -195,25 +199,31 @@ export function checkIn(date, runId, onDone) {
   });
 }
 
-function manualLog(date, rerender, initialKind = 'run') {
-  const s = sessionOn(date);
-  let kind = initialKind;
-  sheet(html`<h2>Log an activity</h2><p class="small muted">For runs recorded somewhere else or without GPS, and for walks and rucks. Walks and rucks don’t count toward running miles.</p>
+// The 5K time trial field: only on a time-trial day, and only for a run (walks and rucks can't set paces).
+export const showsFiveK = (s, kind) => !!s?.timeTrial && kind === 'run';
+
+export function manualLogForm(s, initialKind = 'run') {
+  return html`<h2>Log an activity</h2><p class="small muted">For runs recorded somewhere else or without GPS, and for walks and rucks. Walks and rucks don’t count toward running miles.</p>
     <div class="chips" style="margin-top:12px">${Object.entries(KIND).map(([k, l]) => html`<button data-kind="${k}" aria-pressed="${k === initialKind}">${l}</button>`)}</div>
     <div class="row" style="margin-top:12px">
       <label class="field" style="flex:1"><span>Miles</span><input type="number" step="0.01" inputmode="decimal" id="ml-mi" value="${initialKind === 'run' ? s?.distance || '' : ''}"></label>
       <label class="field" style="flex:1"><span>Time (mm:ss)</span><input type="text" inputmode="numeric" id="ml-time" placeholder="31:20"></label>
     </div>
-    ${s?.timeTrial ? html`<label class="field" style="margin-top:12px" id="ml-tt-wrap" ${initialKind !== 'run' ? raw('hidden') : ''}><span>5K time trial (mm:ss)</span><input type="text" inputmode="numeric" id="ml-tt" placeholder="27:45"></label>` : ''}
+    ${s?.timeTrial ? html`<label class="field" style="margin-top:12px" id="ml-tt-wrap" ${showsFiveK(s, initialKind) ? '' : raw('hidden')}><span>5K time trial (mm:ss)</span><input type="text" inputmode="numeric" id="ml-tt" placeholder="27:45"></label>` : ''}
     <p class="small" id="ml-err" style="color:var(--interval)" hidden></p>
-    <button class="btn primary block" style="margin-top:16px" id="ml-save">Save</button>`,
-  (el, close) => {
+    <button class="btn primary block" style="margin-top:16px" id="ml-save">Save</button>`;
+}
+
+function manualLog(date, rerender, initialKind = 'run') {
+  const s = sessionOn(date);
+  let kind = initialKind;
+  sheet(manualLogForm(s, initialKind), (el, close) => {
     el.querySelectorAll('[data-kind]').forEach((b) => b.addEventListener('click', () => {
       kind = b.dataset.kind;
       el.querySelectorAll('[data-kind]').forEach((x) => x.setAttribute('aria-pressed', x === b));
       if (kind !== 'run') el.querySelector('#ml-mi').value = '';
       const tt = el.querySelector('#ml-tt-wrap');
-      if (tt) tt.hidden = kind !== 'run';
+      if (tt) tt.hidden = !showsFiveK(s, kind);
     }));
     el.querySelector('#ml-save').addEventListener('click', async () => {
       const err = el.querySelector('#ml-err');
