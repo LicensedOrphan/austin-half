@@ -12,6 +12,7 @@ Vanilla ES modules, no build step, no packages. Served from GitHub Pages; a push
   - Each run starts with an empty profile (no runs, no settings). Pass `--profile /tmp/ah-profile` to keep IndexedDB between runs.
   - The service worker only registers on https, so the local page always loads fresh files.
   - The run screen ignores taps for 0.7 s after Start (on purpose); `wait(800)` before tapping its buttons.
+- `npm run browse -- --steps scripts/flows/timetrial.mjs`: checks the whole Nov 19 time-trial day (log form, refused 5K times, Set paces card, day marked done, Today, Settings); exits 1 if any check fails, screenshots in /private/tmp/austin-tt-check/. A steps file that returns `false` makes browse exit 1.
 
 ## Rules
 

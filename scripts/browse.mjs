@@ -17,6 +17,7 @@
 //   };
 // page: go(hashOrPath), reload(), eval(js), click(sel), tap(sel), hold(sel, ms), type(sel, text),
 //       waitFor(sel, ms), waitUntil(js, ms), wait(ms), geo(lat, lon), shot(file), cdp(method, params), url.
+// A steps file that returns false makes the run exit 1 (use it for checks; see scripts/flows/).
 //
 // Options: --size 390x844 (default, iPhone-ish), --scale 3, --profile <dir> (keep IndexedDB
 // between runs; default is a fresh empty profile), --wait <ms> after load (default 300),
@@ -227,25 +228,26 @@ async function makePage(cdp, base, opts) {
 
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
-  if (opts.help) { console.log((await readFile(fileURLToPath(import.meta.url), 'utf8')).split('\n').slice(1, 24).map((l) => l.replace(/^\/\/ ?/, '')).join('\n')); return 0; }
+  if (opts.help) { console.log((await readFile(fileURLToPath(import.meta.url), 'utf8')).split('\n').slice(1, 25).map((l) => l.replace(/^\/\/ ?/, '')).join('\n')); return 0; }
   const server = await serve();
   const base = `http://127.0.0.1:${server.address().port}`;
   const profile = opts.profile ? resolve(opts.profile) : await mkdtemp(join(tmpdir(), 'austin-half-chrome-'));
   const { proc, wsUrl } = await launch(findChrome(opts.chrome), profile, opts.headed);
   const cdp = connect(wsUrl);
+  let failed = false;
   try {
     await cdp.opened;
     const page = await makePage(cdp, base, opts);
     if (opts.steps) {
       const mod = await import(pathToFileURL(resolve(opts.steps)).href);
       if (opts.start != null) await page.go(opts.start);
-      await mod.default(page, { base });
+      if ((await mod.default(page, { base })) === false) failed = true;
     } else {
       await page.go(opts.start ?? '');
       for (const e of opts.evals) { const v = await page.eval(e); console.log(typeof v === 'string' ? v : JSON.stringify(v, null, 2)); }
     }
     if (opts.shot) await page.shot(opts.shot);
-    return page.errors.length ? 1 : 0;
+    return page.errors.length || failed ? 1 : 0;
   } finally {
     cdp.close();
     proc.kill();
