@@ -491,6 +491,7 @@ export function settingsView(persisted) {
       <h3>5K time</h3>
       <p class="small muted" style="margin:0">Sets every training pace. ${tt ? `Current: ${fmtDuration(tt.seconds)} on ${fmtDay(tt.date)}.` : 'None yet: run the week-3 time trial.'}</p>
       <div class="row"><input type="text" inputmode="numeric" id="tt" placeholder="27:45" value="${tt ? fmtDuration(tt.seconds) : ''}" aria-label="5K time"><button class="btn" id="tt-save">Save</button></div>
+      <p class="small" id="tt-msg" aria-live="polite" style="margin:0"></p>
     </section>
     <section class="card stack">
       <h3>Cues during runs</h3>
@@ -520,9 +521,11 @@ export function settingsView(persisted) {
 
 export function bindSettings(root, rerender) {
   const msg = root.querySelector('#msg');
+  const ttMsg = root.querySelector('#tt-msg');
   root.querySelector('#tt-save').addEventListener('click', async () => {
     const sec = parseFiveK(root.querySelector('#tt').value);
-    if (!sec) { msg.textContent = 'Enter a 5K time like 27:45.'; return; }
+    if (!sec) { ttMsg.textContent = 'Enter a 5K time like 27:45.'; return; }
+    ttMsg.textContent = '';
     await saveTimeTrial(sec);
     rerender();
   });
