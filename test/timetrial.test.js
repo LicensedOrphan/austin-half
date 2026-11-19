@@ -111,3 +111,27 @@ test('the GPS "Your 5K" card has a place to say a typed time was refused', async
   assert.match(out, /id="tt-save"/);
   assert.match(out, /id="tt-err"[^>]*hidden/);
 });
+
+test('the long-run warning never says to stop before the 5K is done on the time-trial day', async () => {
+  const { spikeWarning } = await import('../js/state.js');
+  const saved = state.runs;
+  state.runs = [{ id: 'oct27', kind: 'run', date: '2026-10-27', miles: 2.5, seconds: 1800 }]; // the only recent run, like a fresh phone
+  try {
+    const tt = sessionFor(TT_DAY);
+    const w = spikeWarning(tt);
+    const throughFiveK = 1 + 3.107; // warm-up + the 5K segment
+    assert.ok(w, 'still warns about the jump');
+    assert.equal(w.timeTrial, true);
+    assert.ok(w.suggest >= throughFiveK, `suggests ${w.suggest} mi`);
+    const html = String(dayView(TT_DAY).__html);
+    assert.doesNotMatch(html, /Consider stopping around/);
+    assert.match(html, /full 5K, then skip or shorten the cool-down \(about 4\.2 mi in all\)/);
+
+    // Any other run warns exactly as before: Sun Nov 22, 6 mi long run.
+    const long = spikeWarning(sessionFor('2026-11-22'));
+    assert.deepEqual(long, { longest: 2.5, pct: (6 - 2.5) / 2.5, suggest: 3 });
+    assert.match(String(dayView('2026-11-22').__html), /Consider stopping around 3 mi\./);
+  } finally {
+    state.runs = saved;
+  }
+});

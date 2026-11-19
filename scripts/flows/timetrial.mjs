@@ -91,6 +91,12 @@ export default async (page) => {
     check('Nov 19 shows as the time trial', eyebrow === 'Time trial' && /5K/i.test(title), `${eyebrow} / ${title}`);
     check('no training paces before the trial', /Paces get set from your week-3 5K time trial/.test(await text('#app')));
     await shot('day-nov19');
+    // Fresh phone: the only recent run is Oct 27's 2.5 mi, so the jump warning shows, but must never cut the 5K short.
+    await page.go('#/today');
+    const warn = await text('article.session .note.warn');
+    check('Today\'s jump warning keeps the full 5K (no "Consider stopping around 3 mi")',
+      !/Consider stopping around 3 mi/.test(await text('#app')) && /full 5K/.test(warn ?? ''), warn);
+    await shot('today-spike-warning');
     const before = await pacesOn(TEMPO_DAY);
     check('Nov 26 tempo has no pace yet', !before.includes(tempoFor(GOOD)), JSON.stringify(before));
 

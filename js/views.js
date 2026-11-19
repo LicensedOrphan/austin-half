@@ -61,7 +61,7 @@ export function dayView(date = today()) {
       ${s.strength ? html`<p class="small"><b>Plus strength</b> after the run (${s.strength === 'intro' ? 'bodyweight, 2 sets' : 'full sets with load'}).</p>` : ''}
       ${s.type === 'strength' && s.walkOptional && wk <= 8 ? html`<p class="small"><b>Optional:</b> a walk, or a 45–60 min ruck. Never the day before a long run.</p>` : ''}
       ${s.type === 'strength' && s.walkOptional && wk > 8 ? html`<p class="small"><b>Optional:</b> a walk or light ruck, 25 lb or less.</p>` : ''}
-      ${spike ? html`<p class="note warn small">This is ${Math.round(spike.pct * 100)}% longer than your longest run in the past 30 days (${fmtMiles(spike.longest)} mi). One-run jumps like this are linked to injury. Consider stopping around ${spike.suggest} mi.</p>` : ''}
+      ${spike ? html`<p class="note warn small">This is ${Math.round(spike.pct * 100)}% longer than your longest run in the past 30 days (${fmtMiles(spike.longest)} mi). One-run jumps like this are linked to injury. ${spike.timeTrial ? `Run the warm-up and the full 5K, then skip or shorten the cool-down (about ${spike.suggest} mi in all).` : `Consider stopping around ${spike.suggest} mi.`}</p>` : ''}
       ${s.timeTrial && !p ? html`<p class="note small">Run the 5K at the most even hard effort you can hold, finishing with nothing left. The app times the 5K segment on its own; you can correct the time afterward.</p>` : ''}
 
       ${actions(s, date, st, runs, isToday)}

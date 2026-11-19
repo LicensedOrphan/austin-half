@@ -156,9 +156,23 @@ export function spikeWarning(session) {
   if (!longest) return null;
   const pct = (session.distance - longest) / longest;
   if (pct > 0.1 && session.distance - longest >= 1.5) {
-    return { longest, pct, suggest: Math.round(longest * 1.15 * 2) / 2 };
+    const suggest = Math.round(longest * 1.15 * 2) / 2;
+    // Time trial: stopping short of the 5K throws the session away. Keep the warm-up and the full 5K; cut the cool-down.
+    const floor = session.timeTrial ? throughFiveK(session) : 0;
+    if (floor > suggest) return { longest, pct, suggest: Math.ceil(floor * 10) / 10, timeTrial: true };
+    return { longest, pct, suggest };
   }
   return null;
+}
+
+// Miles from the start through the end of the 5K segment (warm-up + 5K).
+function throughFiveK(session) {
+  let miles = 0;
+  for (const st of session.steps || []) {
+    miles += st.distance || 0;
+    if (st.timeTrial) return miles;
+  }
+  return 0;
 }
 
 export function weekMiles(week) {
