@@ -80,7 +80,7 @@ async function start() {
     if (!document.hidden && today() !== lastDay) { lastDay = today(); if (!location.hash.startsWith('#/run')) route(); }
   });
   // Pull down at the top of a page to reload. Never during a run or the strength player.
-  installPullToRefresh({ enabled: () => !/^#\/(run|guide)(\/|$)/.test(location.hash) });
+  installPullToRefresh();
   route();
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
 }

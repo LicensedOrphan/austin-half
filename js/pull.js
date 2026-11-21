@@ -1,10 +1,17 @@
 // Pull-to-refresh. Installed home-screen apps on iOS have no native one,
 // so pulling down from the top of a page reloads the app (picking up new code).
 
-const THRESHOLD = 70; // px of (damped) pull needed to trigger
-const MAX = 110;
+export const THRESHOLD = 70; // px of (damped) pull needed to trigger
+export const MAX = 110;
 
-export function installPullToRefresh({ enabled = () => true, onRefresh = () => location.reload() } = {}) {
+// How far the indicator moves for a finger drag of dy px: half the drag (resistance), capped.
+export const pullDistance = (dy) => (dy > 0 ? Math.min(MAX, dy * 0.5) : 0);
+
+// Screens where a pull may reload: everywhere but the run screen and the strength player.
+// Reads the hash the way the router does, so '#run' and '#/run/…' are both the run screen.
+export const pullAllowed = (hash = '') => !['run', 'guide'].includes(hash.replace(/^#\/?/, '').split('/')[0]);
+
+export function installPullToRefresh({ enabled = () => pullAllowed(location.hash), onRefresh = () => location.reload() } = {}) {
   const ind = document.createElement('div');
   ind.className = 'ptr';
   ind.setAttribute('aria-hidden', 'true');
@@ -38,7 +45,7 @@ export function installPullToRefresh({ enabled = () => true, onRefresh = () => l
     const dy = e.touches[0].clientY - startY;
     if (dy <= 0 || window.scrollY > 0) { if (pull) set(0); pull = 0; return; }
     if (e.cancelable) e.preventDefault();
-    pull = Math.min(MAX, dy * 0.5); // resistance
+    pull = pullDistance(dy);
     set(pull);
   }, { passive: false });
 
