@@ -2,7 +2,7 @@
 //
 //   npm run browse -- --steps scripts/flows/settings5k.mjs
 //
-// Opens Settings on a fresh phone, types "abc" in the 5K box, taps Save, and checks the message
+// Opens Settings on a fresh phone, checks the empty 5K card never mentions "week-3", types "abc" in the 5K box, taps Save, and checks the message
 // sits inside the 5K card (with aria-live) and "Your data"'s #msg stays empty. Then saves 26:30
 // and checks the message is gone and the time is kept.
 // Screenshots go to /private/tmp/austin-settings5k-check/ (or S5K_SHOTS). Exits 1 if any check fails.
@@ -25,6 +25,12 @@ export default async (page) => {
 
   await page.go('#/settings');
   await page.waitFor('#tt-save');
+
+  // Fresh phone, no 5K time: the card's hint must not point at the (past) week-3 trial.
+  const empty = await js(() => document.querySelector('#tt').closest('section')?.textContent ?? '');
+  check('5K card with no time says "None yet"', /None yet: enter a recent 5K time/.test(empty), empty.replace(/\s+/g, ' ').trim());
+  check('5K card with no time never says "week-3"', !/week-3/i.test(empty));
+  await page.shot(join(OUT, '00-no-5k.png'));
 
   await setValue('#tt', 'abc');
   await page.tap('#tt-save');

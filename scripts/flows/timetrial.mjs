@@ -89,7 +89,7 @@ export default async (page) => {
     const eyebrow = await raw('article.session .eyebrow');
     const title = await raw('article.session h1');
     check('Nov 19 shows as the time trial', eyebrow === 'Time trial' && /5K/i.test(title), `${eyebrow} / ${title}`);
-    check('no training paces before the trial', /Paces get set from your week-3 5K time trial/.test(await text('#app')));
+    check('no training paces before the trial', /Paces come from a recent 5K time/.test(await text('#app')));
     await shot('day-nov19');
     // Fresh phone: the only recent run is Oct 27's 2.5 mi, so the jump warning shows, but must never cut the 5K short.
     await page.go('#/today');
@@ -166,7 +166,7 @@ export default async (page) => {
 
     check('the card offers "Your 5K: 26:41"', (await text('#app')).includes('Your 5K: 26:41'));
     check('no error showing yet', !(await shown('#tt-err')));
-    check('no training paces yet', /Paces get set from your week-3 5K time trial/.test(await text('#app')));
+    check('no training paces yet', /Paces come from a recent 5K time/.test(await text('#app')));
     await js(() => document.querySelector('#tt-save').scrollIntoView({ block: 'center' }));
     await shot('setpaces-card');
 

@@ -79,7 +79,7 @@ export function dayView(date = today()) {
     ${isToday && tomorrow ? html`<section><div class="eyebrow">Tomorrow</div><a class="day fx-${sessionFx(tomorrow)}" style="padding-left:0" href="#/day/${tomorrow.date}"><i class="sw"></i><span class="what">${tomorrow.title}</span></a></section>` : ''}
 
     <section><div class="spread" style="margin-bottom:8px"><h3>The plan</h3><a class="linkbtn" href="#/plan">All weeks</a></div>${band()}</section>
-    ${p ? pacesCard(p, wk) : html`<section><div class="card"><h3>Training paces</h3><p class="small muted" style="margin:6px 0 0">Paces get set from your week-3 5K time trial. Until then, go by effort and the talk test. <a href="#/settings">Enter a 5K time</a></p></div></section>`}
+    ${p ? pacesCard(p, wk) : html`<section><div class="card"><h3>Training paces</h3><p class="small muted" style="margin:6px 0 0">Paces come from a recent 5K time. Until you enter one, go by effort and the talk test. <a href="#/settings">Enter a 5K time</a></p></div></section>`}
     ${tabs(isToday ? 'today' : 'plan')}
   `;
 }
@@ -489,7 +489,7 @@ export function settingsView(persisted) {
   return html`<header class="dayline"><div><h1>Settings</h1></div></header>
     <section class="card stack">
       <h3>5K time</h3>
-      <p class="small muted" style="margin:0">Sets every training pace. ${tt ? `Current: ${fmtDuration(tt.seconds)} on ${fmtDay(tt.date)}.` : 'None yet: run the week-3 time trial.'}</p>
+      <p class="small muted" style="margin:0">Sets every training pace. ${tt ? `Current: ${fmtDuration(tt.seconds)} on ${fmtDay(tt.date)}.` : 'None yet: enter a recent 5K time or run a 5K time trial.'}</p>
       <div class="row"><input type="text" inputmode="numeric" id="tt" placeholder="27:45" value="${tt ? fmtDuration(tt.seconds) : ''}" aria-label="5K time"><button class="btn" id="tt-save">Save</button></div>
       <p class="small" id="tt-msg" aria-live="polite" style="margin:0"></p>
     </section>

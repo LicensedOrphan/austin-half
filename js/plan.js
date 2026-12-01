@@ -21,7 +21,7 @@ export const PHASES = {
   race: 'Race',
 };
 
-// Effort guide. Paces get filled in from the week-3 time trial (see paces.js).
+// Effort guide. Paces get filled in from the latest 5K time (see paces.js).
 export const EFFORTS = {
   easy: { label: 'Easy', feel: 'Relaxed, could go much longer', talk: 'Full sentences', rpe: '3–4' },
   hmp: { label: 'Half-marathon pace', feel: 'Steady, sustainable about 2 hours', talk: 'A few words', rpe: '6' },
