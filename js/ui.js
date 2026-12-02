@@ -1,6 +1,6 @@
 // Small rendering helpers and shared components.
 
-import { SCHEDULE, EFFORTS, parseDate, today, weekOf, flattenSteps, PHASES } from './plan.js';
+import { SCHEDULE, EFFORTS, parseDate, today, weekOf, flattenSteps, PHASES, raceCountdown } from './plan.js';
 import { fmtPace } from './paces.js';
 import { state, statusOf, sessionOn } from './state.js';
 import { WHY } from './content.js';
@@ -78,7 +78,7 @@ export function stepRows(session, paces) {
     if (s.repeat) {
       const work = s.steps[0];
       const rec = s.steps[1];
-      rows.push(html`<li class="fx-${work.effort}"><i class="sw"></i><span>${s.repeat} × ${work.label.replace(/^\d+ × /, '')}${rec ? html`<br><span class="muted small">${rec.label}${s.dropLastRecovery ? ' between' : ''}</span>` : ''}</span><span class="pace">${paceText(work.effort, paces)}</span></li>`);
+      rows.push(html`<li class="fx-${work.effort}"><i class="sw"></i><span>${s.repeat} × ${work.label.replace(/^\d+ × /, '')}${rec ? html`<br><span class="muted small">${rec.label}${s.dropLastRecovery ? ' between' : ''}</span>` : ''}</span><span class="pace">${work.effort === 'hill' ? 'by effort' : paceText(work.effort, paces)}</span></li>`);
     } else {
       rows.push(html`<li class="fx-${s.effort}"><i class="sw"></i><span>${s.label}</span><span class="pace">${s.effort === 'easy' ? 'by feel' : paceText(s.effort, paces)}</span></li>`);
     }
@@ -93,7 +93,8 @@ export function whyFor(s) {
 
 export function effortLine(s) {
   const fx = sessionFx(s);
-  const e = EFFORTS[fx === 'interval' && s.timeTrial ? 'race' : fx];
+  // 'race' in EFFORTS is the 5K time trial; race day itself is run at half-marathon pace.
+  const e = EFFORTS[s.type === 'race' ? 'hmp' : fx === 'interval' && s.timeTrial ? 'race' : fx];
   if (!e || s.type === 'rest' || s.type === 'strength' || s.type === 'mobility') return null;
   return html`<p class="small"><b>${e.label}:</b> ${e.feel}. Talk test: ${e.talk.toLowerCase()}.</p>`;
 }
@@ -124,9 +125,6 @@ export function sheet(content, onMount) {
   return close;
 }
 
-export const daysToRace = () => {
-  const ms = parseDate('2027-02-14') - parseDate(today());
-  return Math.round(ms / 86400000);
-};
+export const countdown = () => raceCountdown(today());
 
 export { state };

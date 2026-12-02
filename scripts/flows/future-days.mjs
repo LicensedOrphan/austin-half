@@ -178,8 +178,9 @@ export default async (page) => {
     if (scr.title !== s.title) flag({ ...ctx, what: `title "${scr.title}" is not the plan's "${s.title}"`, text: scr.title });
     if (!scr.title) flag({ ...ctx, what: 'empty title' });
     const daysLeft = daysBetween(date, RACE_DAY);
+    const wantCount = daysLeft > 1 ? `${daysLeft} days to race` : daysLeft === 1 ? 'Race tomorrow' : 'Race day';
     if (!scr.meta?.includes(`Week ${wk} of 16`)) flag({ ...ctx, what: `week line wrong (want Week ${wk} of 16)`, text: scr.meta });
-    if (!new RegExp(`\\b${daysLeft} days? to race`).test(scr.meta || '')) flag({ ...ctx, what: `days-to-race wrong (want ${daysLeft})`, text: scr.meta });
+    if (!(scr.meta || '').endsWith(wantCount)) flag({ ...ctx, what: `countdown wrong (want "${wantCount}")`, text: scr.meta });
     const card = scr.blocks.filter((b) => b.session).map((b) => b.text);
     const tt = card.find((t) => /time trial/i.test(t));
     if (!s.timeTrial && tt) flag({ ...ctx, what: 'talks about a time trial on a day that isn\'t one', text: tt });

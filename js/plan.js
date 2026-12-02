@@ -228,6 +228,28 @@ export function flattenSteps(steps) {
   return out;
 }
 
+// The header's countdown. "1 days" and "0 days" read wrong, so the last two days say it in words.
+export function raceCountdown(date) {
+  const n = daysBetween(date, RACE.date);
+  if (n > 1) return `${n} days to race`;
+  if (n === 1) return 'Race tomorrow';
+  if (n === 0) return 'Race day';
+  return 'Race done';
+}
+
+// The Nov 11 restart note only fits the restart week itself.
+export const inRestartWeek = (date) => date >= RESTART.date && weekOf(date) === weekOf(RESTART.date);
+
+// Guardrail lines for Settings, worded for where the plan is now, so they never name a week already past.
+export function guardrails(week) {
+  return {
+    fueling: week >= 9 ? 'Water only under 75 min. On long runs, a gel or chews about every 40 min.' : RULES.fueling,
+    shoes: week < 3 ? RULES.shoes
+      : week <= 13 ? 'Race shoes broken in by week 13: do your long runs in them from now on.'
+      : 'Race in the shoes you’ve trained in. Nothing new on race day.',
+  };
+}
+
 export const RULES = {
   missed: 'Skip it and carry on; never stack two hard days. Miss a full week and repeat the previous week.',
   fueling: 'Water only under 75 min. From week 9, a gel or chews about every 40 min on long runs.',

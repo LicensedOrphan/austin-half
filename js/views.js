@@ -1,9 +1,9 @@
 // Screens. Each view returns a template; app.js mounts it and calls bind() for events.
 
-import { SCHEDULE, WEEK_TOTALS, RACE, RULES, EFFORTS, RESTART, today, addDays, weekOf, daysBetween, sessionFor, parseDate } from './plan.js';
+import { SCHEDULE, WEEK_TOTALS, RACE, RULES, EFFORTS, RESTART, today, addDays, weekOf, daysBetween, sessionFor, parseDate, inRestartWeek, guardrails } from './plan.js';
 import { fmtPace, fmtDuration, parseDuration, parseFiveK, HALF_METERS } from './paces.js';
 import { state, paces, saveLog, saveRun, saveTimeTrial, deleteRun, sessionOn, statusOf, movableTo, moveSession, undoMove, spikeWarning, weekMiles, runsOn, runById, isRun, isRunActivity } from './state.js';
-import { html, raw, render, band, stepRows, whyFor, effortLine, sessionFx, fmtDay, dowName, fmtMiles, tabs, sheet, daysToRace, STATUS_LABEL, phaseName, paceText, esc } from './ui.js';
+import { html, raw, render, band, stepRows, whyFor, effortLine, sessionFx, fmtDay, dowName, fmtMiles, tabs, sheet, countdown, STATUS_LABEL, phaseName, paceText, esc } from './ui.js';
 import { LEG_FEEL } from './content.js';
 import { exportAll, importAll, settings } from './db.js';
 import { cueSettings } from './cues.js';
@@ -27,14 +27,14 @@ export function dayView(date = today()) {
   const fx = sessionFx(s);
   const spike = !st && spikeWarning(s);
   const movable = isToday ? movableTo(date) : [];
-  const gap = isToday && welcomeBack(date);
+  const gap = isToday && s.type !== 'race' && welcomeBack(date);
   const tomorrow = sessionOn(addDays(date, 1));
   const ttRun = runs.find((r) => r.timeTrialSeconds);
 
   return html`
     <header class="dayline">
       <div><div class="date">${fmtDay(date, true)}</div>${!isToday ? html`<a class="linkbtn" href="#/today">Back to today</a>` : ''}</div>
-      <div class="meta">Week ${wk} of 16 · ${phaseName(s.phase)}<br>${daysToRace()} days to race</div>
+      <div class="meta">Week ${wk} of 16 · ${phaseName(s.phase)}<br>${countdown()}</div>
     </header>
 
     ${state.activeRun ? html`<a class="note warn" style="display:block;margin-bottom:12px" href="#/run/${state.activeRun.date}"><b>Run in progress.</b> Tap to go back to it.</a>` : ''}
@@ -42,7 +42,7 @@ export function dayView(date = today()) {
     ${gap ? html`<div class="note" style="margin-bottom:12px"><b>Welcome back.</b> ${gap}</div>` : ''}
     ${movable.length ? html`<div class="note" style="margin-bottom:12px">
         ${movable.map((m) => html`<div class="spread"><span>${dowName(m.date)}’s ${m.session.title} wasn’t logged.</span>
-          ${m.blocked ? html`<span class="small muted">Can’t move: next to a hard day</span>` : html`<button class="btn small" data-move="${m.date}">Do it today</button>`}</div>`)}
+          ${m.blocked ? html`<span class="small muted">Can’t move: next to a hard day</span>` : html`<button class="btn small" style="flex:none;white-space:nowrap" data-move="${m.date}">Do it today</button>`}</div>`)}
         <div class="small muted" style="margin-top:6px">Or skip it and carry on. Never stack two hard days.</div>
       </div>` : ''}
 
@@ -119,7 +119,7 @@ function welcomeBack(date) {
   if (gap < 5) return null;
   const missedRuns = SCHEDULE.filter((s) => s.date > last && s.date < date && isRun(s) && !statusOf(s.date)).length;
   if (missedRuns < 2) return null;
-  if (date === RESTART.date || (date > RESTART.date && last < RESTART.date)) return 'This week repeats week 1 so your shins and calves can catch up. The time trial moved to Thu Nov 19. Keep every run easy.';
+  if (inRestartWeek(date) && last < RESTART.date) return 'This week repeats week 1 so your shins and calves can catch up. The time trial moved to Thu Nov 19. Keep every run easy.';
   return gap >= 9
     ? `It’s been ${gap} days since your last run. The plan’s rule: after a full missed week, repeat the previous week rather than jumping ahead. Start easy today.`
     : 'Pick up with today’s session. No need to make anything up.';
@@ -263,7 +263,7 @@ export function planView() {
           const isRest = s.type === 'rest' || s.type === 'mobility';
           return html`<a class="day fx-${sessionFx(s)} ${isRest ? 'rest' : ''} ${d0.date === t ? 'is-today' : ''}" href="#/day/${d0.date}">
             <span class="dn">${dowName(d0.date)}<b>${parseDate(d0.date).getDate()}</b></span><i class="sw"></i>
-            <span class="what">${s.title}${s.strength ? ' + strength' : ''}</span><span class="st">${st ? STATUS_LABEL[st] : ''}</span></a>`;
+            <span class="what">${s.title}</span><span class="st">${st ? STATUS_LABEL[st] : ''}</span></a>`;
         })}</div>`;
     })}
     ${tabs('plan')}`;
@@ -279,7 +279,7 @@ export function progressView() {
   const left = WEEK_TOTALS.slice(wk).reduce((a, w) => a + w.total, 0);
   const runsDone = [...state.logs.values()].filter((l) => l.status === 'done' && isRun(sessionFor(l.date))).length;
   const late = wk >= 9;
-  return html`<header class="dayline"><h1>Progress</h1><div class="meta">Week ${wk} of 16<br>${daysToRace()} days to race</div></header>
+  return html`<header class="dayline"><h1>Progress</h1><div class="meta">Week ${wk} of 16<br>${countdown()}</div></header>
     <div class="stat-row">
       <div class="stat"><b>${fmtMiles(weekMiles(wk))}</b><span>of ${WEEK_TOTALS[wk - 1].total} mi this week</span></div>
       ${late
@@ -486,6 +486,8 @@ function drawDos(el, msg = '') {
 
 export function settingsView(persisted) {
   const tt = state.timeTrial;
+  const t = today();
+  const guard = guardrails(weekOf(t) || (t > RACE.date ? 16 : 1));
   return html`<header class="dayline"><div><h1>Settings</h1></div></header>
     <section class="card stack">
       <h3>5K time</h3>
@@ -508,8 +510,8 @@ export function settingsView(persisted) {
     <section class="card stack">
       <h3>Guardrails</h3>
       ${RULES.injury.map((t) => html`<p class="small" style="margin:0">${t}</p>`)}
-      <p class="small" style="margin:0"><b>Fueling:</b> ${RULES.fueling}</p>
-      <p class="small" style="margin:0"><b>Shoes:</b> ${RULES.shoes}</p>
+      <p class="small" style="margin:0"><b>Fueling:</b> ${guard.fueling}</p>
+      <p class="small" style="margin:0"><b>Shoes:</b> ${guard.shoes}</p>
     </section>
     <section class="card stack">
       <h3>App version</h3>

@@ -1,5 +1,5 @@
 // Offline support: the app shell is cached on install; map library and tiles cache as used.
-const VERSION = 'v14';
+const VERSION = 'v15';
 const SHELL = `shell-${VERSION}`;
 const RUNTIME = 'runtime';
 const FILES = [
